@@ -76,8 +76,8 @@ import (
 	"github.com/livekit/protocol/livekit"
 	"github.com/rogpeppe/go-internal/testscript"
 
-	"github.com/livekit/livekit-cli/v2/pkg/bootstrap"
-	"github.com/livekit/livekit-cli/v2/pkg/public/oapi"
+	"github.com/livekit/livekit-cli/v3/pkg/bootstrap"
+	"github.com/livekit/livekit-cli/v3/pkg/public/oapi"
 )
 
 func TestMain(m *testing.M) {
