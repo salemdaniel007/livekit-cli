@@ -1,5 +1,9 @@
 [
   {
+    "message": "LiveKit CLI 3 is out. It signs in with your LiveKit Cloud account by default, and API keys need --legacy-auth or LIVEKIT_LEGACY_AUTH=1, so CI and scripts can break. Read this before you update: https://docs.livekit.io/reference/developer-tools/livekit-cli/migrate-to-v3/",
+    "versions": "< 3.0.0"
+  },
+  {
     "message": "LiveKit Cloud API (beta): your coding agent can now read your sessions' transcripts, logs and traces. Sign in with lk cloud auth --user-auth to try it. Docs: https://docs.livekit.io/intro/basics/cli/#improve",
     "versions": ">= 2.19.5, < 3.0.0",
     "audiences": [
