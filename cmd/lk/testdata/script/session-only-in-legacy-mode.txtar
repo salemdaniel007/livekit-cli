@@ -1,8 +1,17 @@
-# A command that only exists under user auth says so in API-key mode, without
-# calling anything.
-! exec lk project update one --name renamed
+# A command that only a signed-in user can run says so in API-key mode, and
+# how to get out of it, without calling anything.
+! exec lk --legacy-auth project update one --name renamed
 ! stdout .
 cmp stderr want-stderr
+
+# The same when the API key is only a fallback because nobody is signed in.
+! exec lk project update one --name renamed
+! stdout .
+cmp stderr want-fallback-stderr
+
+env LIVEKIT_LEGACY_AUTH=1
+! exec lk project update one --name renamed
+stderr '^this command isn''t available with an API key; unset LIVEKIT_LEGACY_AUTH, or pass --user-auth$'
 requests
 ! stdout .
 
@@ -11,8 +20,11 @@ default_project: one
 projects:
   - name: one
     project_id: p_1
-    url: ws://one.test
+    url: wss://one.livekit.cloud
     api_key: APIone
     api_secret: secretone
 -- want-stderr --
-this command is only available under --user-auth (user-based auth)
+this command isn't available with an API key; re-run without --legacy-auth
+-- want-fallback-stderr --
+Nobody is signed in, so this command uses an API key. LiveKit CLI 3 signs in to LiveKit Cloud by default: run `lk cloud auth` to sign in, or set LIVEKIT_LEGACY_AUTH=1 (or pass --legacy-auth) to keep using API keys without this warning.
+this command isn't available with an API key; run `lk cloud auth` to sign in

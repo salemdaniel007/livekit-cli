@@ -1,0 +1,119 @@
+# A machine set up before signing in was the default has LiveKit Cloud API
+# keys and no signed-in user. Commands still run with the key, and say, on
+# stderr, that signing in is the default now. Choosing API keys, with
+# --legacy-auth, LIVEKIT_LEGACY_AUTH or the saved auth_mode, takes the note
+# away. (project list reads the CLI config, and calls nothing.)
+exec lk project list
+stdout 'one-abc'
+cmp stderr want-fallback-stderr
+
+# The note is a warning, so --quiet doesn't hide it: a script that passes
+# --quiet is one that needs to choose.
+exec lk --quiet project list
+cmp stderr want-fallback-stderr
+
+exec lk --legacy-auth project list
+! stderr .
+
+env LIVEKIT_LEGACY_AUTH=1
+exec lk project list
+! stderr .
+env LIVEKIT_LEGACY_AUTH=
+
+# Commands that never authenticate, a command group that only prints its
+# help, and lk cloud have nothing to say.
+exec lk docs --help
+! stderr 'Nobody is signed in'
+exec lk room
+! stderr 'Nobody is signed in'
+! exec lk cloud whoami
+! stderr 'uses an API key'
+! exec lk cloud auth --revoke
+stderr '^nobody is signed in, so there is no session to revoke\. To revoke a project''s API key, run `lk cloud auth --revoke --legacy-auth`$'
+
+# A key and secret in the environment for a Cloud project are a key at hand
+# too.
+cp home/.livekit/cli-config.yaml cloud-config
+rm home/.livekit/cli-config.yaml
+env LIVEKIT_URL=wss://one-abc.livekit.cloud
+env LIVEKIT_API_KEY=APIone
+env LIVEKIT_API_SECRET=secretone
+! exec lk project member list
+cmp stderr want-fallback-refusal
+
+# A key for a self-hosted server has nothing to sign in to: no note.
+env LIVEKIT_URL=ws://lab.test
+respond POST http://lab.test/twirp/livekit.RoomService/ListRooms 200 ''
+exec lk room list
+! stderr 'Nobody is signed in'
+env LIVEKIT_URL=
+env LIVEKIT_API_KEY=
+env LIVEKIT_API_SECRET=
+cp lab-config home/.livekit/cli-config.yaml
+chmod 600 home/.livekit/cli-config.yaml
+exec lk room list
+cmp stderr want-lab-stderr
+! exec lk project member list
+stderr '^this command isn''t available with an API key; run `lk cloud auth` to sign in$'
+
+# auth_mode: legacy is the saved choice to keep using API keys, which holds
+# even with a user signed in, until --user-auth or a new sign-in.
+cp kept-keys-config home/.livekit/cli-config.yaml
+chmod 600 home/.livekit/cli-config.yaml
+exec lk project list
+stdout 'one-abc'
+! stderr .
+! exec lk project member list
+stderr '^this command isn''t available with an API key; you chose to keep using API keys: run `lk cloud auth` to sign in instead$'
+respond GET http://publicapi.test/v0/projects/p_1/members 200 '{"items":[]}'
+exec lk --user-auth project member list
+
+requests
+cmp stdout want-requests
+
+-- home/.livekit/cli-config.yaml --
+default_project: one
+projects:
+  - name: one
+    project_id: p_1
+    url: wss://one-abc.livekit.cloud
+    api_key: APIone
+    api_secret: secretone
+-- lab-config --
+default_project: lab
+projects:
+  - name: lab
+    url: ws://lab.test
+    api_key: APIlab
+    api_secret: secretlab
+-- kept-keys-config --
+auth_mode: legacy
+default_project: one
+projects:
+  - name: one
+    project_id: p_1
+    url: wss://one-abc.livekit.cloud
+    api_key: APIone
+    api_secret: secretone
+default_user: u_1
+users:
+  - id: u_1
+    email: dev@example.com
+    session_token: st_1
+    api_url: http://publicapi.test
+    projects:
+      - project_id: p_1
+        name: one
+        alias: one
+        url: wss://one-abc.livekit.cloud
+-- want-fallback-stderr --
+Nobody is signed in, so this command uses an API key. LiveKit CLI 3 signs in to LiveKit Cloud by default: run `lk cloud auth` to sign in, or set LIVEKIT_LEGACY_AUTH=1 (or pass --legacy-auth) to keep using API keys without this warning.
+-- want-fallback-refusal --
+Nobody is signed in, so this command uses an API key. LiveKit CLI 3 signs in to LiveKit Cloud by default: run `lk cloud auth` to sign in, or set LIVEKIT_LEGACY_AUTH=1 (or pass --legacy-auth) to keep using API keys without this warning.
+this command isn't available with an API key; run `lk cloud auth` to sign in
+-- want-lab-stderr --
+Using project [lab]
+-- want-requests --
+POST http://lab.test/twirp/livekit.RoomService/ListRooms apikey=APIone
+POST http://lab.test/twirp/livekit.RoomService/ListRooms apikey=APIlab
+GET http://publicapi.test/v0/projects/p_1/members bearer=st_1 project=p_1

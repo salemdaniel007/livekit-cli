@@ -30,7 +30,7 @@ exec lk number list
 stdout '^Total phone numbers: 0$'
 
 ! exec lk number list --cursor c2
-stderr '^--cursor is only supported with --user-auth'
+stderr '^--cursor is only supported as a signed-in user, not with an API key; run `lk cloud auth` to sign in$'
 
 requests
 cmp stdout want-requests
